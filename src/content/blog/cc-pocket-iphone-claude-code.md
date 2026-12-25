@@ -7,6 +7,11 @@ description: "CC PocketはiPhoneからClaudeCodeのセッションを操作で�
 featured: false
 category: "Tools"
 draft: false
+journal:
+  label: 開発ツール
+  lead: 外出先のiPhoneから自宅のMacに接続し、作業の続きを指示する手順を紹介します。
+  illustration: phone
+  breakAfter: [で, から, を]
 ---
 
 ## はじめに

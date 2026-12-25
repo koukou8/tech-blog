@@ -1,0 +1,54 @@
+---
+import type { Post } from '../lib/posts';
+import { siteUrl } from '../lib/site-url';
+import BookMark from './BookMark.astro';
+
+interface Props {
+  post: Post;
+  featured?: boolean;
+}
+
+const { post, featured = false } = Astro.props;
+const { image, journal } = post.data;
+const books = journal?.books?.slice(0, 4) ?? [];
+const illustration = books.length ? 'books' : (journal?.illustration ?? (image ? 'image' : 'mark'));
+---
+
+<div class:list={['poster', illustration, { featured }]} aria-hidden="true">
+  {
+    illustration === 'books' && (
+      <div class="book-pile" data-count={books.length}>
+        {books.map(({ src, width, height }) => (
+          <img src={siteUrl(src)} width={width} height={height} alt="" />
+        ))}
+      </div>
+    )
+  }
+  {
+    illustration === 'terminal' && (
+      <div class="terminal-window">
+        <>
+          <i />
+          <span>❯_</span>
+        </>
+      </div>
+    )
+  }
+  {
+    illustration === 'phone' && (
+      <>
+        <div class="device">
+          <>
+            <i />
+            <span>✳</span>
+          </>
+        </div>
+        <div class="message">⌘</div>
+      </>
+    )
+  }
+  {illustration === 'image' && image && (
+    <img src={siteUrl(image)} alt="" loading={featured ? 'eager' : 'lazy'} />
+  )}
+  {illustration === 'mark' && <BookMark />}
+</div>

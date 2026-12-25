@@ -1,0 +1,13 @@
+---
+import { labelFor, type Post } from '../lib/posts';
+interface Props {
+  post: Post;
+}
+const { post } = Astro.props;
+const date = post.data.date.toISOString().slice(0, 10);
+---
+
+<div class="meta">
+  <span>{labelFor(post)}</span>
+  <time datetime={date}>{date.replaceAll('-', '.')}</time>
+</div>
