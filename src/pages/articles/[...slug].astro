@@ -1,129 +1,162 @@
 ---
-import { siteUrl } from '../../lib/site-url';
+import type { GetStaticPaths, InferGetStaticPropsType } from 'astro';
+import { render } from 'astro:content';
 import BaseLayout from '../../layouts/BaseLayout.astro';
-import { getCollection, render } from 'astro:content';
+import Icon from '../../components/Icon.astro';
+import PostMeta from '../../components/PostMeta.astro';
+import PostTitle from '../../components/PostTitle.astro';
+import TagBar from '../../components/TagBar.astro';
+import { articleUrl, getPublishedPosts } from '../../lib/posts';
+import { siteUrl } from '../../lib/site-url';
+import '../../styles/article.css';
 
-export async function getStaticPaths() {
-  const posts = await getCollection('blog');
-  return posts
-    .filter((post) => !post.data.draft)
-    .map((post) => ({
-      params: { slug: post.id },
-      props: { post },
-    }));
-}
+export const getStaticPaths = (async () => {
+  const posts = await getPublishedPosts();
+  return posts.map((post, index) => {
+    const start = Math.max(0, Math.min(index - 1, posts.length - 3));
+    const related = posts.slice(start, start + 3).filter((entry) => entry.id !== post.id);
+    return { params: { slug: post.id }, props: { post, related } };
+  });
+}) satisfies GetStaticPaths;
 
-const { post } = Astro.props;
+type Props = InferGetStaticPropsType<typeof getStaticPaths>;
+const { post, related } = Astro.props;
 const { Content, headings } = await render(post);
-
-const allPosts = (await getCollection('blog'))
-  .filter((p) => !p.data.draft)
-  .sort((a, b) => b.data.date.getTime() - a.data.date.getTime());
-const currentIndex = allPosts.findIndex((p) => p.id === post.id);
-const prevPost = currentIndex < allPosts.length - 1 ? allPosts[currentIndex + 1] : null;
-const nextPost = currentIndex > 0 ? allPosts[currentIndex - 1] : null;
-
-const tocHeadings = headings.filter((h) => h.depth === 2 || h.depth === 3);
-
-const formattedDate = post.data.date.toLocaleDateString('ja-JP', {
-  year: 'numeric', month: '2-digit', day: '2-digit',
-}).replace(/\//g, '.');
-
-const tagColorMap: Record<string, { bg: string; text: string }> = {
-  'Next.js': { bg: 'bg-sky-light', text: 'text-[#0284c7]' },
-  'React': { bg: 'bg-purple-light', text: 'text-[#7c3aed]' },
-  'TypeScript': { bg: 'bg-sky-light', text: 'text-[#0284c7]' },
-  'Cloudflare': { bg: 'bg-accent-light', text: 'text-accent-dark' },
-  'Workers': { bg: 'bg-pink-light', text: 'text-[#db2777]' },
-  'Architecture': { bg: 'bg-lime-light', text: 'text-[#4d7c0f]' },
-  'Patterns': { bg: 'bg-purple-light', text: 'text-[#7c3aed]' },
-};
-const defaultTagColor = { bg: 'bg-accent-light', text: 'text-accent-dark' };
+const { description, image, journal, tags, title } = post.data;
+const books = journal?.books ?? [];
+const depth = headings.some((h) => h.depth === 2) ? 2 : 3;
+const contents = headings
+  .filter((h) => h.depth === depth)
+  .map(({ slug, text }) => {
+    const book = books.find((b) => text.includes(b.title));
+    return { slug, label: book?.title ?? text, book };
+  });
+const covers = contents.filter((entry) => entry.book);
 ---
 
-<BaseLayout title={`${post.data.title} — DEV LOG`} description={post.data.description}>
-  <div class="relative z-1 mx-auto max-w-[1200px] px-8 pt-12 pb-20 max-sm:px-5 max-sm:pt-8">
-    <div class="grid grid-cols-[1fr_240px] gap-12 max-[960px]:grid-cols-1">
-      <!-- Main content -->
-      <article class="animate-slide-up min-w-0">
-        {post.data.image && (
-          <div class="mb-8 overflow-hidden rounded-2xl border-2 border-fg shadow-[3px_3px_0_var(--color-fg)]">
-            <img src={siteUrl(post.data.image)} alt={post.data.title} class="h-[300px] w-full object-cover max-sm:h-[200px]" />
-          </div>
-        )}
-        <header class="mb-10">
-          <div class="mb-3 flex flex-wrap items-center gap-2">
-            <span class="font-mono text-[0.7rem] text-fg-muted">{formattedDate}</span>
-            {post.data.category && (
-              <span class="rounded-lg border-2 border-fg bg-bg-card px-2.5 py-0.5 font-mono text-[0.58rem] font-bold uppercase tracking-wider">
-                {post.data.category}
-              </span>
+<BaseLayout
+  title={`${title} | Dev Log`}
+  description={description}
+  reading
+  hasContents={contents.length > 0}
+>
+  <div id="progress" aria-hidden="true"></div>
+  <main id="main" class="wrapper reading">
+    <article>
+      <PostMeta post={post} />
+      <h1><PostTitle post={post} /></h1>
+      <TagBar tags={tags} />
+      {
+        covers.length > 0 && (
+          <nav class="book-jumps" aria-label="本の紹介へ移動">
+            {covers.map(
+              ({ slug, book }) =>
+                book && (
+                  <a href={`#${slug}`} title={`${book.title}の紹介へ`}>
+                    <img src={siteUrl(book.src)} width={book.width} height={book.height} alt={book.title} />
+                  </a>
+                ),
             )}
-            {post.data.draft && (
-              <span class="rounded-lg border-2 border-yellow-400 bg-yellow-100 px-2.5 py-0.5 font-mono text-[0.58rem] font-bold uppercase tracking-wider text-yellow-700">
-                Draft
-              </span>
-            )}
-          </div>
-          <h1 class="mb-4 font-heading text-[clamp(1.5rem,3.5vw,2.4rem)] font-extrabold leading-[1.2] tracking-tight">
-            {post.data.title}
-          </h1>
-          <p class="mb-4 text-[0.95rem] leading-[1.8] text-fg-secondary">{post.data.description}</p>
-          <div class="flex flex-wrap gap-1.5">
-            {post.data.tags.map((tag: string) => {
-              const colors = tagColorMap[tag] || defaultTagColor;
-              return (
-                <a href={siteUrl(`/tags/${tag}`)} class={`rounded-lg px-2.5 py-1 font-mono text-[0.62rem] no-underline ${colors.bg} ${colors.text}`}>
-                  {tag}
-                </a>
-              );
-            })}
-          </div>
-        </header>
+          </nav>
+        )
+      }
+      {
+        image && !journal?.illustration && !books.length && (
+          <img class="lead-image" src={siteUrl(image)} alt="" />
+        )
+      }
+      <div class="prose"><Content /></div>
 
-        <div class="prose max-w-none">
-          <Content />
-        </div>
-
-        <!-- Prev/Next -->
-        <nav class="mt-16 grid grid-cols-2 gap-4 max-sm:grid-cols-1">
-          {prevPost && (
-            <a href={siteUrl(`/articles/${prevPost.id}`)} class="card-hover flex flex-col rounded-2xl border-2 border-fg bg-bg-card p-5 no-underline shadow-[3px_3px_0_var(--color-fg)]">
-              <span class="mb-1 text-[0.68rem] font-semibold text-fg-muted">&larr; Prev</span>
-              <span class="font-heading text-[0.9rem] font-bold text-fg">{prevPost.data.title}</span>
-            </a>
-          )}
-          {nextPost && (
-            <a href={siteUrl(`/articles/${nextPost.id}`)} class="card-hover flex flex-col rounded-2xl border-2 border-fg bg-bg-card p-5 no-underline shadow-[3px_3px_0_var(--color-fg)] max-sm:col-start-1" style={!prevPost ? "grid-column-start: 2;" : ""}>
-              <span class="mb-1 text-[0.68rem] font-semibold text-fg-muted">Next &rarr;</span>
-              <span class="font-heading text-[0.9rem] font-bold text-fg">{nextPost.data.title}</span>
-            </a>
-          )}
-        </nav>
-      </article>
-
-      <!-- Sidebar TOC -->
-      {tocHeadings.length > 0 && (
-        <aside class="max-[960px]:hidden">
-          <div class="sticky top-[80px]">
-            <div class="rounded-2xl border-2 border-fg bg-bg-card p-5 shadow-[3px_3px_0_var(--color-fg)]">
-              <h2 class="mb-3 font-heading text-[0.85rem] font-extrabold">目次</h2>
-              <ul class="space-y-1.5">
-                {tocHeadings.map((h) => (
-                  <li style={h.depth === 3 ? 'padding-left: 1rem;' : ''}>
-                    <a
-                      href={`#${h.slug}`}
-                      class="block text-[0.75rem] leading-[1.6] text-fg-secondary no-underline transition-colors hover:text-accent"
-                    >
-                      {h.text}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
-        </aside>
-      )}
-    </div>
-  </div>
+      {
+        related.length > 0 && (
+          <nav class="read-next" aria-label="ほかの記事">
+            <h2>ほかの記事</h2>
+            {related.map((entry) => (
+              <a href={articleUrl(entry)}>
+                <span>{entry.data.title}</span>
+                <Icon name="next" size={16} />
+              </a>
+            ))}
+          </nav>
+        )
+      }
+      <div class="article-return">
+        <a href={siteUrl('/')}><Icon name="back" size={16} />記事一覧に戻る</a>
+      </div>
+    </article>
+    {
+      contents.length > 0 && (
+        <>
+          <nav class="toc" id="contents" aria-labelledby="toc-heading">
+            <h2 id="toc-heading">目次</h2>
+            <ol>
+              {contents.map(({ slug, label }) => (
+                <li>
+                  <a href={`#${slug}`}>{label}</a>
+                </li>
+              ))}
+            </ol>
+          </nav>
+          <dialog id="mobile-toc" aria-labelledby="mobile-toc-title">
+            <header>
+              <h2 id="mobile-toc-title">目次</h2>
+              <form method="dialog">
+                <button aria-label="閉じる">
+                  <Icon name="close" />
+                </button>
+              </form>
+            </header>
+          </dialog>
+        </>
+      )
+    }
+  </main>
 </BaseLayout>
+
+<script>
+  const progress = document.getElementById('progress')!;
+  const toc = document.querySelector<HTMLOListElement>('.toc ol');
+  const links = Array.from(toc?.querySelectorAll('a') ?? []);
+  const headings = links.map((link) =>
+    document.getElementById(decodeURIComponent(link.hash.slice(1))),
+  );
+  let current = -1;
+
+  function trackReading() {
+    const { scrollHeight, clientHeight } = document.documentElement;
+    const range = scrollHeight - clientHeight;
+    const position = range <= 0 ? 1 : Math.min(1, Math.max(0, scrollY / range));
+    let active = 0;
+    for (const [i, heading] of headings.entries()) {
+      if (heading && heading.getBoundingClientRect().top <= 160) active = i;
+    }
+    if (range > 0 && range - scrollY < 2) active = headings.length - 1;
+    progress.style.transform = `scaleX(${position})`;
+    if (active !== current) {
+      links[current]?.removeAttribute('aria-current');
+      links[active]?.setAttribute('aria-current', 'location');
+      current = active;
+    }
+  }
+
+  const open = document.querySelector<HTMLAnchorElement>('[data-contents]');
+  const panel = document.querySelector<HTMLDialogElement>('#mobile-toc');
+  if (open && toc && panel) {
+    open.setAttribute('aria-haspopup', 'dialog');
+    open.addEventListener('click', (event) => {
+      event.preventDefault();
+      panel.querySelector('ol')?.remove();
+      panel.append(toc.cloneNode(true));
+      panel.showModal();
+      panel.querySelector('a[aria-current]')?.scrollIntoView({ block: 'nearest' });
+    });
+    panel.addEventListener('click', (event) => {
+      if (event.target instanceof Element && event.target.closest('a')) panel.close();
+    });
+  }
+
+  trackReading();
+  document.addEventListener('scroll', trackReading, { passive: true });
+  window.addEventListener('resize', trackReading);
+  window.addEventListener('load', trackReading);
+</script>

@@ -1,0 +1,9 @@
+---
+import { headlineParts, type Post } from '../lib/posts';
+interface Props {
+  post: Post;
+}
+const parts = headlineParts(Astro.props.post.data);
+---
+
+{parts.map((part) => <span class="phrase">{part}</span>)}

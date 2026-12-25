@@ -1,103 +1,61 @@
 ---
-import { siteUrl } from '../../lib/site-url';
-import BaseLayout from '../../layouts/BaseLayout.astro';
+import type { GetStaticPaths, InferGetStaticPropsType } from 'astro';
 import ArticleCard from '../../components/ArticleCard.astro';
-import { getCollection } from 'astro:content';
+import TagBar from '../../components/TagBar.astro';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { getPublishedPosts, getTags } from '../../lib/posts';
 
-export async function getStaticPaths() {
-  const posts = await getCollection('blog');
-  const allTags = [...new Set(posts.flatMap((p) => p.data.tags))];
-
-  const paths = allTags.map((tag) => ({
+export const getStaticPaths = (async () => {
+  const posts = await getPublishedPosts();
+  const tags = getTags(posts);
+  return ['all', ...tags].map((tag) => ({
     params: { tag },
     props: {
       tag,
-      posts: posts
-        .filter((p) => p.data.tags.includes(tag))
-        .sort((a, b) => b.data.date.getTime() - a.data.date.getTime()),
+      tags,
+      posts: tag === 'all' ? posts : posts.filter((post) => post.data.tags.includes(tag)),
     },
   }));
+}) satisfies GetStaticPaths;
 
-  // "all" tag shows every post
-  paths.push({
-    params: { tag: 'all' },
-    props: {
-      tag: 'all',
-      posts: posts.sort((a, b) => b.data.date.getTime() - a.data.date.getTime()),
-    },
-  });
-
-  return paths;
-}
-
-const { tag, posts } = Astro.props;
-
-const allPosts = await getCollection('blog');
-const allTags = [...new Set(allPosts.flatMap((p) => p.data.tags))];
-
-const gradients: Array<'v1' | 'v2' | 'v3'> = ['v1', 'v2', 'v3'];
+type Props = InferGetStaticPropsType<typeof getStaticPaths>;
+const { tag, tags, posts } = Astro.props;
+const heading = tag === 'all' ? '記事一覧' : `#${tag}`;
 ---
 
-<BaseLayout title={`${tag === 'all' ? 'All Articles' : tag} — DEV LOG`}>
-  <div class="relative z-1 mx-auto max-w-[1200px] px-8 pt-12 pb-20 max-sm:px-5 max-sm:pt-8">
-    <div class="animate-slide-up mb-8">
-      <h1 class="mb-3 font-heading text-[clamp(1.5rem,3.5vw,2.2rem)] font-extrabold tracking-tight">
-        {tag === 'all' ? (
-          <>
-            <span class="inline-block h-3 w-3 rounded-full bg-accent"></span>{' '}
-            All Articles
-          </>
-        ) : (
-          <>
-            Tag: <span class="inline-block -rotate-1 rounded-lg bg-accent px-2 py-0.5 text-white">{tag}</span>
-          </>
-        )}
-      </h1>
-      <p class="text-[0.9rem] text-fg-secondary">
-        {posts.length} article{posts.length !== 1 ? 's' : ''}
-      </p>
+<BaseLayout title={`${heading} | Dev Log`}>
+  <main class="wrapper archive" id="main">
+    <header>
+      <h1>{heading}</h1>
+      <span>{posts.length}件</span>
+    </header>
+    <TagBar active={tag} tags={tags} />
+    <div class="article-grid">
+      {posts.map((post) => <ArticleCard post={post} heading="h2" />)}
     </div>
-
-    <!-- Tag navigation -->
-    <div class="mb-8 flex flex-wrap gap-1.5">
-      <a
-        href={siteUrl('/tags/all')}
-        class:list={[
-          "whitespace-nowrap rounded-full border-2 px-3 py-1 font-mono text-[0.66rem] no-underline transition-all",
-          tag === 'all'
-            ? "border-accent bg-accent text-white"
-            : "border-border text-fg-secondary hover:border-accent hover:bg-accent-light hover:text-accent-dark"
-        ]}
-      >
-        All
-      </a>
-      {allTags.map((t) => (
-        <a
-          href={siteUrl(`/tags/${t}`)}
-          class:list={[
-            "whitespace-nowrap rounded-full border-2 px-3 py-1 font-mono text-[0.66rem] no-underline transition-all",
-            tag === t
-              ? "border-accent bg-accent text-white"
-              : "border-border text-fg-secondary hover:border-accent hover:bg-accent-light hover:text-accent-dark"
-          ]}
-        >
-          {t}
-        </a>
-      ))}
-    </div>
-
-    <div class="grid grid-cols-3 gap-[1.15rem] max-[960px]:grid-cols-2 max-sm:grid-cols-1">
-      {posts.map((post, i) => (
-        <ArticleCard
-          title={post.data.title}
-          description={post.data.description}
-          date={post.data.date}
-          tags={post.data.tags}
-          slug={post.id}
-          gradient={gradients[i % 3]}
-          category={post.data.category}
-        />
-      ))}
-    </div>
-  </div>
+  </main>
 </BaseLayout>
+
+<style>
+  .archive {
+    padding-top: 36px;
+  }
+  .archive header {
+    display: flex;
+    align-items: baseline;
+    gap: 1em;
+    flex-wrap: wrap;
+  }
+  .archive header span {
+    font-size: 14px;
+    color: var(--muted);
+  }
+  .archive h1 {
+    font: 700 clamp(28px, 3vw, 42px) / 1.5 var(--serif);
+  }
+  @media (max-width: 700px) {
+    .archive {
+      padding-top: 15px;
+    }
+  }
+</style>

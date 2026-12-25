@@ -1,0 +1,140 @@
+---
+import FilterPills from './FilterPills.astro';
+import Icon from './Icon.astro';
+import { articleUrl, getPublishedPosts, getTags, labelFor } from '../lib/posts';
+
+const posts = await getPublishedPosts();
+---
+
+<dialog id="finder" aria-labelledby="finder-title">
+  <header>
+    <h2 id="finder-title">記事を検索</h2>
+    <form method="dialog"><button aria-label="閉じる"><Icon name="close" /></button></form>
+  </header>
+  <FilterPills tags={getTags(posts)} />
+  <label class="search-field">
+    <Icon name="search" size={21} />
+    <input type="search" placeholder="記事名やタグを入力" aria-label="記事名やタグ" />
+  </label>
+  <div class="results">
+    {
+      posts.map((post) => (
+        <a
+          href={articleUrl(post)}
+          data-tags={JSON.stringify(post.data.tags)}
+          data-summary={[
+            labelFor(post),
+            post.data.category,
+            post.data.journal?.lead,
+            post.data.description,
+          ].join(' ')}
+        >
+          <>
+            <span>{post.data.title}</span>
+            <Icon name="next" size={15} />
+          </>
+        </a>
+      ))
+    }
+  </div>
+  <p role="status"></p>
+</dialog>
+
+<script>
+  const dialog = document.querySelector<HTMLDialogElement>('#finder')!;
+  const title = dialog.querySelector('h2')!;
+  const field = dialog.querySelector('label')!;
+  const input = dialog.querySelector('input')!;
+  const tags = dialog.querySelector<HTMLElement>('.tag-list')!;
+  const filters = tags.querySelectorAll('button');
+  const status = dialog.querySelector<HTMLElement>('[role="status"]')!;
+  const normalize = (text: string) => text.normalize('NFKC').toLowerCase().trim();
+  const items = Array.from(dialog.querySelectorAll<HTMLAnchorElement>('.results a'), (link) => {
+    const tags: string[] = JSON.parse(link.dataset.tags!);
+    const text = normalize([link.textContent, ...tags, link.dataset.summary].join(' '));
+    return { link, tags, text };
+  });
+
+  function filter(tag = '') {
+    const words = normalize(input.value).split(/\s+/);
+    let count = 0;
+    for (const item of items) {
+      const matches = tag
+        ? item.tags.includes(tag)
+        : words.every((word) => item.text.includes(word));
+      item.link.hidden = !matches;
+      if (matches) count++;
+    }
+    filters.forEach((button) =>
+      button.setAttribute('aria-pressed', String(button.dataset.tag === tag)),
+    );
+    status.classList.toggle('sr-only', count !== 0);
+    status.textContent = count ? `${count}件の記事` : '該当する記事がありません。';
+  }
+
+  function openFinder(byTag: boolean) {
+    title.textContent = byTag ? 'タグから探す' : '記事を検索';
+    tags.hidden = !byTag;
+    field.hidden = byTag;
+    input.value = '';
+    filter();
+    dialog.showModal();
+    (byTag ? filters[0] : input).focus();
+  }
+
+  const search = document.querySelector<HTMLButtonElement>('[data-search]')!;
+  search.hidden = false;
+  search.addEventListener('click', () => openFinder(false));
+  const tagLink = document.querySelector<HTMLAnchorElement>('.site [data-tags]')!;
+  tagLink.setAttribute('aria-haspopup', 'dialog');
+  tagLink.addEventListener('click', (event) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    openFinder(true);
+  });
+  input.addEventListener('input', () => filter());
+  input.addEventListener('keydown', (event) => {
+    // A search field can consume Escape before the dialog receives it.
+    if (event.key === 'Escape' && !event.isComposing) {
+      event.preventDefault();
+      dialog.close();
+    }
+  });
+  filters.forEach((button) => button.addEventListener('click', () => filter(button.dataset.tag)));
+  dialog.addEventListener('click', (event) => {
+    if (event.target instanceof Element && event.target.closest('a')) dialog.close();
+  });
+  document.addEventListener('keydown', (event) => {
+    if (
+      event.key !== '/' ||
+      event.isComposing ||
+      event.defaultPrevented ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.altKey
+    )
+      return;
+    if (
+      document.querySelector('dialog[open]') ||
+      document.activeElement?.matches('input, textarea, select, [contenteditable]')
+    )
+      return;
+    event.preventDefault();
+    openFinder(false);
+  });
+
+  // Backdrop clicks target the dialog itself. Its padding is still part of the panel.
+  document.querySelectorAll('dialog').forEach((panel) => {
+    panel.addEventListener('click', (event) => {
+      if (event.target !== panel) return;
+      const rect = panel.getBoundingClientRect();
+      if (
+        event.clientX < rect.left ||
+        event.clientX > rect.right ||
+        event.clientY < rect.top ||
+        event.clientY > rect.bottom
+      )
+        panel.close();
+    });
+  });
+</script>
