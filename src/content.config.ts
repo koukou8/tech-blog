@@ -12,6 +12,24 @@ const blog = defineCollection({
     category: z.string().optional(),
     image: z.string().optional(),
     draft: z.boolean().default(false),
+    journal: z
+      .object({
+        label: z.string().optional(),
+        lead: z.string().optional(),
+        breakAfter: z.array(z.string().min(1)).optional(),
+        illustration: z.enum(['terminal', 'phone']).optional(),
+        books: z
+          .array(
+            z.object({
+              title: z.string(),
+              src: z.string(),
+              width: z.number().positive(),
+              height: z.number().positive(),
+            }),
+          )
+          .optional(),
+      })
+      .optional(),
   }),
 });
 

@@ -6,6 +6,11 @@ description: "Cursor + Sourcetreeで完結していたワークフローから�
 featured: false
 category: "Tools"
 draft: false
+journal:
+  label: 開発環境
+  lead: 複数のリポジトリを行き来するために、cmux、Neovim、lazygitを組み合わせてみました。
+  illustration: terminal
+  breakAfter: [環境を, 中心から, 構成に]
 ---
 
 ## はじめに

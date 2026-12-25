@@ -1,11 +1,35 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { siteUrl } from '../lib/site-url';
+import Icon from '../components/Icon.astro';
 ---
 
-<BaseLayout title="ページが見つかりません — DEV LOG">
-  <main class="mx-auto max-w-[1200px] px-8 py-16">
-    <h1 class="mb-4 text-2xl font-bold">ページが見つかりません</h1>
-    <a href={siteUrl('/')}>トップページへ</a>
+<BaseLayout title="ページが見つかりません | Dev Log">
+  <main class="wrapper" id="main">
+    <p>404</p>
+    <h1>ページが見つかりません</h1>
+    <a href={siteUrl('/')}><Icon name="back" size={17} />トップページへ</a>
   </main>
 </BaseLayout>
+
+<style>
+  main {
+    padding-block: clamp(50px, 10vw, 130px);
+    border-block: 1px solid var(--rule);
+  }
+  p {
+    color: var(--accent);
+    font-weight: 700;
+  }
+  h1 {
+    margin-block: 12px 32px;
+    font: 700 clamp(22px, 4vw, 46px) / 1.5 var(--serif);
+  }
+  a {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    border-bottom: 1px solid;
+    padding-bottom: 4px;
+  }
+</style>

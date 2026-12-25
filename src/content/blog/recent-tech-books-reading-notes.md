@@ -6,6 +6,15 @@ description: "セキュリティ・キャリア・ネットワーク・UIデザ�
 featured: false
 category: "Books"
 draft: false
+journal:
+  label: 読書
+  lead: セキュリティからUIデザインまで、4冊を選んだ理由と、紙と電子の使い分けをまとめました。
+  breakAfter: [手に取った]
+  books:
+    - { title: バイブコーディングの脆弱性, src: /images/recent-tech-books-vibe-coding.png, width: 214, height: 300 }
+    - { title: エンジニアのキャリア地図, src: /images/recent-tech-books-career-map.png, width: 210, height: 300 }
+    - { title: 図解入門TCP/IP, src: /images/recent-tech-books-tcpip.png, width: 235, height: 300 }
+    - { title: 今すぐ使える「UIデザイン」41の法則, src: /images/recent-tech-books-ui-design.png, width: 204, height: 300 }
 ---
 
 ## はじめに
